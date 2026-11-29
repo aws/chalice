@@ -272,7 +272,7 @@ class OSUtils(object):
         # If we're dealing with a member that's some type of link, ensure
         # it doesn't point to anything outside of the destination dir.
         if member.islnk() or member.issym():
-            if os.path.abspath(member.linkname):
+            if os.path.isabs(member.linkname):
                 raise RuntimeError(f"Symlink to abspath: {member.linkname}")
             if member.issym():
                 target_path = os.path.join(
