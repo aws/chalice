@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "packaging",
+  "description": "Fix ``chalice package`` failing on source distributions that contain relative symlinks"
+}

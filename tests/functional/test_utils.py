@@ -134,6 +134,39 @@ def test_error_raise_tar_symlink_out_of_extract_dir(tmp_path, osutils):
         osutils.extract_tarfile(str(tarpath), dir_with_symlink)
 
 
+def test_can_extract_tar_with_relative_symlink(tmp_path, osutils):
+    source_dir = tmp_path / 'source'
+    source_dir.mkdir()
+    (source_dir / 'target.txt').write_text('package contents')
+    os.symlink('target.txt', source_dir / 'link.txt')
+    tarpath = tmp_path / 'pkg.tar.gz'
+    with tarfile.open(tarpath, 'w:gz') as tar:
+        tar.add(source_dir / 'target.txt', arcname='pkg-1.0/target.txt')
+        tar.add(source_dir / 'link.txt', arcname='pkg-1.0/link.txt')
+    extractdir = tmp_path / 'unpacked'
+    extractdir.mkdir()
+
+    osutils.extract_tarfile(str(tarpath), str(extractdir))
+
+    extracted = extractdir / 'pkg-1.0' / 'link.txt'
+    assert extracted.is_symlink()
+    assert extracted.read_text() == 'package contents'
+
+
+def test_error_raised_on_relative_symlink_out_of_dest(tmp_path, osutils):
+    source_dir = tmp_path / 'source'
+    source_dir.mkdir()
+    os.symlink('../../outside.txt', source_dir / 'link.txt')
+    tarpath = tmp_path / 'badtar.tar.gz'
+    with tarfile.open(tarpath, 'w:gz') as tar:
+        tar.add(source_dir / 'link.txt', arcname='pkg-1.0/link.txt')
+    extractdir = tmp_path / 'nest1' / 'nest2'
+    extractdir.mkdir(parents=True)
+
+    with pytest.raises(RuntimeError):
+        osutils.extract_tarfile(str(tarpath), str(extractdir))
+
+
 class TestOSUtils(object):
     def test_can_read_unicode(self, tmpdir, osutils):
         filename = str(tmpdir.join('file.txt'))
