@@ -1009,6 +1009,58 @@ class TestLocalBuiltinAuthorizers(object):
         with pytest.raises(NotAuthorizedError):
             authorizer.authorize(path, event, context)
 
+    @pytest.mark.parametrize('deny_first', [False, True])
+    @pytest.mark.parametrize('deny_resource', ['*', '*/GET/explicit'])
+    @pytest.mark.parametrize('resource_is_list', [False, True])
+    @pytest.mark.parametrize('action', [
+        'execute-api:Invoke', ['execute-api:Invoke', 'execute-api:Other']])
+    def test_explicit_deny_overrides_allow(self, deny_first, deny_resource,
+                                           action, resource_is_list):
+        demo = app.Chalice('deny-precedence')
+        invoked = []
+
+        @demo.authorizer()
+        def auth(auth_request):
+            statements = [
+                {'Effect': 'Allow', 'Action': 'execute-api:Invoke',
+                 'Resource': ['*']},
+                {'Effect': 'Deny', 'Action': action,
+                 'Resource': ([deny_resource] if resource_is_list
+                              else deny_resource)},
+            ]
+            if deny_first:
+                statements.reverse()
+            return {'principalId': 'user', 'context': {},
+                    'policyDocument': {'Statement': statements}}
+
+        @demo.route('/explicit', authorizer=auth)
+        def view():
+            invoked.append(True)
+            return {}
+
+        gateway = LocalGateway(demo, Config.create())
+        with pytest.raises(ForbiddenError) as exc_info:
+            gateway.handle_request('GET', '/explicit',
+                                   {'authorization': 'token'}, None)
+        assert exc_info.value.headers['x-amzn-ErrorType'] == \
+            'AccessDeniedException'
+        assert invoked == []
+
+    @pytest.mark.parametrize('deny_resource, deny_action', [
+        ('*/GET/other', 'execute-api:Invoke'),
+        ('*', 'execute-api:Other'),
+    ])
+    def test_unmatched_deny_keeps_allow(self, deny_resource, deny_action):
+        authorizer = LocalGatewayAuthorizer(app.Chalice('unmatched-deny'))
+        arn = LocalARNBuilder().build_arn('GET', '/explicit')
+        policy = {'policyDocument': {'Statement': [
+            {'Effect': 'Deny', 'Action': deny_action,
+             'Resource': [deny_resource]},
+            {'Effect': 'Allow', 'Action': 'execute-api:Invoke',
+             'Resource': ['*']},
+        ]}}
+        assert authorizer._check_can_invoke_view_function(arn, policy)
+
     def test_can_understand_multi_actions(self, demo_app_auth,
                                           lambda_context_args,
                                           create_event):

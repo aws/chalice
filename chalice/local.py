@@ -379,15 +379,22 @@ class LocalGatewayAuthorizer(object):
         policy = auth_result.get('policyDocument', {})
         statements = policy.get('Statement', [])
         allow_resource_statements = []
+        deny_resource_statements = []
         for statement in statements:
-            if statement.get('Effect') == 'Allow' and \
-                    (statement.get('Action') == 'execute-api:Invoke' or
-                     'execute-api:Invoke' in statement.get('Action')):
-                for resource in statement.get('Resource'):
-                    allow_resource_statements.append(resource)
+            if statement.get('Action') == 'execute-api:Invoke' or \
+                    'execute-api:Invoke' in statement.get('Action'):
+                resources = statement.get('Resource')
+                if isinstance(resources, str):
+                    resources = [resources]
+                if statement.get('Effect') == 'Allow':
+                    allow_resource_statements.extend(resources)
+                elif statement.get('Effect') == 'Deny':
+                    deny_resource_statements.extend(resources)
 
         arn_matcher = ARNMatcher(arn)
-        return arn_matcher.does_any_resource_match(allow_resource_statements)
+        return not arn_matcher.does_any_resource_match(
+            deny_resource_statements) and arn_matcher.does_any_resource_match(
+                allow_resource_statements)
 
     def _route_for_event(self,
                          lambda_event: EventType) -> Optional[RouteEntry]:
