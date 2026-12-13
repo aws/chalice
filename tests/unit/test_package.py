@@ -467,8 +467,23 @@ class TestTerraformTemplate(TemplateTestBase):
         template = self.template_gen.generate([function])
         log_resource = template['resource']['aws_cloudwatch_log_group'][name]
         assert log_resource == {
-            'name': name,
+            'name': '/aws/lambda/app-dev-foo',
             'retention_in_days': 7,
+        }
+
+    def test_can_package_log_retention(self, sample_app):
+        config = Config.create(chalice_app=sample_app,
+                               project_dir='.',
+                               app_name='sample_app',
+                               api_gateway_stage='api',
+                               log_retention_in_days=14)
+        template = self.generate_template(config)
+        log_groups = template['resource']['aws_cloudwatch_log_group']
+        assert log_groups == {
+            'api_handler-log-group': {
+                'name': '/aws/lambda/sample_app-dev-api_handler',
+                'retention_in_days': 14,
+            }
         }
 
     def test_can_add_tracing_config(self, sample_app):
@@ -1275,6 +1290,24 @@ class TestSAMTemplate(TemplateTestBase):
             'Properties': {
                 'LogGroupName': {'Fn::Sub': '/aws/lambda/${Foo}'},
                 'RetentionInDays': 7
+            }
+        }
+
+    def test_log_group_refers_to_renamed_api_handler(self, sample_app):
+        config = Config.create(chalice_app=sample_app,
+                               project_dir='.',
+                               app_name='sample_app',
+                               api_gateway_stage='api',
+                               log_retention_in_days=14)
+        template = self.generate_template(config)
+        resources = template['Resources']
+        assert 'ApiHandler' not in resources
+        assert resources['APIHandler']['Type'] == 'AWS::Serverless::Function'
+        assert resources['ApiHandlerLogGroup'] == {
+            'Type': 'AWS::Logs::LogGroup',
+            'Properties': {
+                'LogGroupName': {'Fn::Sub': '/aws/lambda/${APIHandler}'},
+                'RetentionInDays': 14
             }
         }
 

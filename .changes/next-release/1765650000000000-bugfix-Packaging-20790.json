@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "Packaging",
+  "description": "Fix `log_retention_in_days` with `chalice package`: Terraform output no longer raises UnsupportedFeatureError and names the log group after the function, and the SAM log group refers to `APIHandler` ([#2079](https://github.com/aws/chalice/issues/2079))"
+}
