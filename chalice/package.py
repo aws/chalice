@@ -343,6 +343,8 @@ class SAMTemplateGenerator(TemplateGenerator):
             resource.lambda_function.resource_name)
         api_handler = template['Resources'].pop(handler_cfn_name)
         template['Resources']['APIHandler'] = api_handler
+        self._rename_log_group_function_ref(
+            resources, handler_cfn_name, 'APIHandler')
         resources['APIHandlerInvokePermission'] = {
             'Type': 'AWS::Lambda::Permission',
             'Properties': {
@@ -495,6 +497,21 @@ class SAMTemplateGenerator(TemplateGenerator):
                 },
             },
         }
+
+    def _rename_log_group_function_ref(self, resources, old_name, new_name):
+        # type: (Dict[str, Any], str, str) -> None
+        # A function's log group is generated with a Fn::Sub on the
+        # function's logical ID.  When the function is renamed, the
+        # log group has to follow or the template has a dangling ref.
+        old_sub = {'Fn::Sub': '/aws/lambda/${%s}' % old_name}
+        for resource in resources.values():
+            if resource.get('Type') != 'AWS::Logs::LogGroup':
+                continue
+            properties = resource['Properties']
+            if properties.get('LogGroupName') == old_sub:
+                properties['LogGroupName'] = {
+                    'Fn::Sub': '/aws/lambda/${%s}' % new_name
+                }
 
     def _generate_websocketapi(self, resource, template):
         # type: (models.WebsocketAPI, Dict[str, Any]) -> None
@@ -1305,13 +1322,13 @@ class TerraformGenerator(TemplateGenerator):
             num_days = log_group.retention_in_days
             template['resource'].setdefault('aws_cloudwatch_log_group', {})[
                 log_group.resource_name] = {
-                    'name': log_group.resource_name,
+                    'name': log_group.log_group_name,
                     'retention_in_days': num_days,
             }
         template['resource'].setdefault('aws_lambda_function', {})[
             resource.resource_name] = func_definition
 
-    def _generate_log_group(self, resource, remplate):
+    def _generate_loggroup(self, resource, template):
         # type: (models.LogGroup, Dict[str, Any]) -> None
         # Handled in LambdaFunction generation
         pass
