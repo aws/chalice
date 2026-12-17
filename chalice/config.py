@@ -218,6 +218,8 @@ class Config(object):
             # This is reverse order to _chain_lookup().
             self._default_params,
             self._config_from_disk,
+            self._config_from_disk.get('lambda_functions', {}).get(
+                self.function_name, {}),
             self._config_from_disk.get('stages', {}).get(
                 self.chalice_stage, {}),
             self._config_from_disk.get('stages', {}).get(

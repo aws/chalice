@@ -174,6 +174,30 @@ def test_can_set_stage_independent_function_values():
     assert c.lambda_timeout == 15
 
 
+def test_can_set_stage_independent_function_env_vars_and_tags():
+    disk_config = {
+        'environment_variables': {'GLOBAL': 'global', 'SHARED': 'global'},
+        'lambda_functions': {
+            'api_handler': {
+                'environment_variables': {'FUNC': 'func', 'SHARED': 'func'},
+                'tags': {'team': 'func'},
+                }
+            },
+        'stages': {
+            'dev': {
+                'environment_variables': {'SHARED': 'stage'},
+                }
+            }
+        }
+    c = Config(chalice_stage='dev',
+               config_from_disk=disk_config)
+    # The stage value wins over the stage independent function value,
+    # matching the precedence for scalar values such as lambda_timeout.
+    assert c.environment_variables == {
+        'GLOBAL': 'global', 'FUNC': 'func', 'SHARED': 'stage'}
+    assert c.tags['team'] == 'func'
+
+
 def test_stage_overrides_function_values():
     disk_config = {
         'lambda_timeout': 10,
