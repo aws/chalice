@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "Config",
+  "description": "Apply environment variables and tags from top level lambda_functions config"
+}
