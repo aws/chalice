@@ -1809,7 +1809,12 @@ class TypedAWSClient(object):
             != source_arn
         ):
             return False
-        if statement.get('Principal', {}).get('Service', '') != principal:
+        # "Principal" can also be a string (e.g. "*"), which never matches
+        # a service principal.
+        statement_principal = statement.get('Principal', {})
+        if not isinstance(statement_principal, dict):
+            return False
+        if statement_principal.get('Service', '') != principal:
             return False
         if source_account is not None:
             if (
