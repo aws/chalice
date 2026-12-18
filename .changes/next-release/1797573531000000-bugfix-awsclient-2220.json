@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "awsclient",
+  "description": "Fix an ``AttributeError`` on deploy and delete when the Lambda resource policy has a statement with a string ``Principal`` such as ``\"*\"`` (#2220)"
+}

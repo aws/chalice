@@ -1,6 +1,8 @@
+import json
 from collections import OrderedDict
 
 import pytest
+from botocore import stub
 
 from chalice.awsclient import TypedAWSClient
 
@@ -168,3 +170,36 @@ class TestServicePrincipal(object):
                 '{}.amazonaws.com'.format(service),
                 'us-iso-east-1',
                 'c2s.ic.gov') == '{}.c2s.ic.gov'.format(service)
+
+
+def test_can_add_permission_when_statement_principal_is_string(
+        stubbed_session):
+    source_arn = 'arn:aws:execute-api:us-west-2:123:rest-api-id/*'
+    policy = {
+        'Version': '2012-10-17',
+        'Statement': [{
+            'Sid': 'manual',
+            'Effect': 'Allow',
+            'Principal': '*',
+            'Action': 'lambda:InvokeFunction',
+            'Resource': 'arn:aws:lambda:us-west-2:123:function:name',
+            'Condition': {'ArnLike': {'AWS:SourceArn': source_arn}},
+        }],
+    }
+    lambda_stub = stubbed_session.stub('lambda')
+    lambda_stub.get_policy(FunctionName='name').returns(
+        {'Policy': json.dumps(policy)})
+    lambda_stub.add_permission(
+        Action='lambda:InvokeFunction',
+        FunctionName='name',
+        StatementId=stub.ANY,
+        Principal='apigateway.amazonaws.com',
+        SourceArn=source_arn,
+    ).returns({})
+    stubbed_session.activate_stubs()
+
+    client = TypedAWSClient(stubbed_session)
+    client.add_permission_for_apigateway(
+        'name', 'us-west-2', '123', 'rest-api-id')
+
+    stubbed_session.verify_stubs()
