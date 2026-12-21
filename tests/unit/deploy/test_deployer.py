@@ -3,6 +3,7 @@ import os
 from dataclasses import dataclass
 import socket
 
+import botocore.exceptions
 import botocore.session
 
 import pytest
@@ -239,6 +240,59 @@ class TestChaliceDeploymentError(object):
             'Connection aborted. Timed out sending your app to Lambda.' in
             deploy_error_msg
         )
+
+    @pytest.mark.parametrize(
+        'connection_error,expected_message',
+        [
+            (
+                botocore.exceptions.SSLError(
+                    endpoint_url='https://lambda.us-east-1.amazonaws.com',
+                    error='bad handshake',
+                ),
+                'SSL validation failed for '
+                'https://lambda.us-east-1.amazonaws.com bad handshake',
+            ),
+            (
+                botocore.exceptions.ConnectTimeoutError(
+                    endpoint_url='https://lambda.us-east-1.amazonaws.com',
+                ),
+                'Connect timeout on endpoint URL: '
+                '"https://lambda.us-east-1.amazonaws.com"',
+            ),
+            (
+                botocore.exceptions.ProxyConnectionError(
+                    proxy_url='http://proxy.example.com',
+                ),
+                'Failed to connect to proxy URL: "http://proxy.example.com"',
+            ),
+            (
+                RequestsConnectionError(Exception('single arg')),
+                'single arg',
+            ),
+            (
+                RequestsConnectionError(),
+                '',
+            ),
+        ],
+    )
+    def test_falls_back_to_str_for_non_nested_connection_error(
+        self, connection_error, expected_message
+    ):
+        lambda_error = LambdaClientError(
+            connection_error,
+            context=LambdaErrorContext(
+                function_name='foo',
+                client_method_name='create_function',
+                deployment_size=1024 ** 2,
+            ),
+        )
+        deploy_error = ChaliceDeploymentError(lambda_error)
+        deploy_error_msg = str(deploy_error)
+        assert (
+            'ERROR - While sending your chalice handler code to '
+            'Lambda to create function \n"foo"' in deploy_error_msg
+        )
+        assert expected_message in deploy_error_msg
 
 
 @dataclass

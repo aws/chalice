@@ -194,8 +194,17 @@ class ChaliceDeploymentError(Exception):
         #     urllib3.exceptions.ProtocolError(
         #         'Connection aborted.', <SomeException>)
         # )
-        message = connection_error.args[0].args[0]
-        underlying_error = connection_error.args[0].args[1]
+        if not connection_error.args:
+            return str(connection_error)
+        inner_error = connection_error.args[0]
+        if (
+            not isinstance(inner_error, BaseException)
+            or len(inner_error.args) < 2
+            or not isinstance(inner_error.args[0], str)
+        ):
+            return str(connection_error)
+        message = inner_error.args[0]
+        underlying_error = inner_error.args[1]
         if is_broken_pipe_error(underlying_error):
             message += (
                 ' Lambda closed the connection before chalice finished '
