@@ -1151,9 +1151,14 @@ Event Sources
 
 .. class:: CloudWatchEvent()
 
-   This is the input argument for a scheduled or CloudWatch events.
+   A scheduled or CloudWatch event handler receives a
+   ``CloudWatchEvent``. You can import this and the other event classes
+   from ``chalice`` to annotate your handlers. Use ``BaseLambdaEvent`` for
+   helpers shared by multiple event types.
 
    .. code-block:: python
+
+      from chalice import CloudWatchEvent
 
       @app.schedule('rate(1 hour)')
       def every_hour(event: CloudWatchEvent):
