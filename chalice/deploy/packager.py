@@ -177,6 +177,9 @@ class BaseLambdaDeploymentPackager(object):
     def _add_app_files(self, zip_fileobj: ZipFile, project_dir: str) -> None:
         for full_path, zip_path in self._iter_app_filenames(project_dir):
             zip_fileobj.write(full_path, zip_path)
+            # Lambda may run as a different user from the Chalice installer.
+            if zip_path in ('chalice/app.py', 'chalice/__init__.py'):
+                zip_fileobj.getinfo(zip_path).external_attr |= 0o444 << 16
 
     def _iter_app_filenames(
         self, project_dir: str

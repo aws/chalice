@@ -79,6 +79,26 @@ def test_can_create_deployment_package(tmpdir, chalice_deployer):
     assert str(contents[0]).endswith('.zip')
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='Requires POSIX file modes')
+def test_bundled_chalice_modules_are_readable(tmpdir, chalice_deployer,
+                                              monkeypatch):
+    appdir = _create_app_structure(tmpdir)
+    module = tmpdir.join('module.py')
+    module.write('# Installed Chalice module')
+    module.chmod(0o600)
+    appdir.join('app.py').chmod(0o640)
+    installed = mock.Mock(spec=chalice.deploy.packager.inspect)
+    installed.getfile.return_value = str(module)
+    monkeypatch.setattr(chalice.deploy.packager, 'inspect', installed)
+    filename = chalice_deployer.create_deployment_package(
+        str(appdir), 'python3.11')
+    with zipfile.ZipFile(filename) as archive:
+        for name in ('chalice/app.py', 'chalice/__init__.py'):
+            assert (archive.getinfo(name).external_attr >> 16) & 0o777 == 0o644
+        assert (archive.getinfo('app.py').external_attr >> 16) & 0o777 == 0o640
+    assert module.stat().mode & 0o777 == 0o600
+
+
 @slow
 def test_can_inject_latest_app(tmpdir, chalice_deployer):
     appdir = _create_app_structure(tmpdir)
