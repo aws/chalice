@@ -610,6 +610,38 @@ def test_can_match_exact_route(actual_url, matched_url):
             matcher.match_route(actual_url)
 
 
+@pytest.mark.parametrize('path,expected', [
+    ('/resource/good', 'good'),
+    ('/resource/one/two', 'one/two'),
+    ('/resource/one/two/three/', 'one/two/three'),
+])
+def test_can_match_greedy_path_parameter(path, expected):
+    matcher = local.RouteMatcher(['/resource/{proxy+}'])
+    match = matcher.match_route(path)
+    assert match.route == '/resource/{proxy+}'
+    assert match.captured == {'proxy+': expected}
+
+
+def test_greedy_path_parameter_preserves_prefix_and_query():
+    matcher = local.RouteMatcher(['/users/{name}/{path+}'])
+    match = matcher.match_route('/users/alice/one/two?color=blue')
+    assert match.captured == {'name': 'alice', 'path+': 'one/two'}
+    assert match.query_params == {'color': ['blue']}
+
+
+def test_greedy_path_parameter_requires_a_segment():
+    matcher = local.RouteMatcher(['/{proxy+}'])
+    with pytest.raises(ValueError):
+        matcher.match_route('/')
+
+
+def test_greedy_path_parameter_does_not_shadow_specific_route():
+    matcher = local.RouteMatcher(['/resource/{proxy+}', '/resource/a/b'])
+    match = matcher.match_route('/resource/a/b')
+    assert match.route == '/resource/a/b'
+    assert match.captured == {}
+
+
 def test_lambda_event_contains_source_ip():
     converter = local.LambdaEventConverter(
         local.RouteMatcher(['/foo/bar']))
