@@ -138,10 +138,16 @@ class RouteMatcher(object):
         # path. We do the same here so our route matching works the same way.
         if path != '/' and path.endswith('/'):
             path = path[:-1]
-        parts = path.split('/')
-        captured = {}
+        path_parts = path.split('/')
         for route_url in self.route_urls:
             url_parts = route_url.split('/')
+            parts = path_parts
+            if url_parts[-1].startswith('{') and url_parts[-1].endswith('+}'):
+                # Keep the remaining path in the final greedy parameter.
+                parts = path.split('/', len(url_parts) - 1)
+                if not parts[-1]:
+                    continue
+            captured = {}
             if len(parts) == len(url_parts):
                 for i, j in zip(parts, url_parts):
                     if j.startswith('{') and j.endswith('}'):
