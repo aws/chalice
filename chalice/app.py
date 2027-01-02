@@ -1828,15 +1828,38 @@ class RestAPIEventHandler(BaseLambdaHandler):
         return None
 
     def __call__(self, event: Any, context: Any) -> Any:
+        original_responses: List[Response] = []
+
         def wrapped_event(request: Request) -> Response:
-            return self._main_rest_api_handler(event, context)
+            response = self._main_rest_api_handler(event, context)
+            original_responses.append(response)
+            return response
 
         final_handler = self._build_middleware_handlers(
             [self._global_error_handler] + list(self._middleware_handlers),
             original_handler=wrapped_event,
         )
         response = final_handler(self.current_request)
+        if self._middleware_handlers and not any(
+                response is original for original in original_responses):
+            # Middleware can return its own response or replace the original
+            # one. Apply the route's CORS settings to those responses as well.
+            self._add_middleware_cors_headers(event, response)
         return response.to_dict(self.api.binary_types)
+
+    def _add_middleware_cors_headers(self, event: Any,
+                                     response: Response) -> None:
+        context = event.get('requestContext', {})
+        resource_path = context.get('resourcePath')
+        http_method = context.get('httpMethod')
+        route_entry = self.routes.get(resource_path, {}).get(http_method)
+        if route_entry is not None and self._cors_enabled_for_route(
+                route_entry):
+            cors_headers = self._get_cors_headers(route_entry.cors)
+            existing = {name.lower() for name in response.headers}
+            for name, value in cors_headers.items():
+                if name.lower() not in existing:
+                    response.headers[name] = value
 
     def _main_rest_api_handler(self, event: Any, context: Any) -> Response:
         resource_path = event.get('requestContext', {}).get('resourcePath')

@@ -1,0 +1,1 @@
+{"type":"bugfix","category":"rest-api","description":"Add CORS headers to responses returned by HTTP middleware."}
